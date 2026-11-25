@@ -155,3 +155,25 @@ func TestActivatingATableTabRevealsIt(t *testing.T) {
 		t.Error("a query tab asked the tree to reveal a table")
 	}
 }
+
+func TestActivatingAFileTabRevealsIt(t *testing.T) {
+	a := newShortcutApp(t, t.TempDir())
+	root := filepath.Join(t.TempDir(), "sql")
+	a.files.Folders = []string{root}
+	path := filepath.Join(root, "reports", "q.sql")
+	a.OpenQueryTab(QueryTab{Path: path, Title: "q.sql"})
+	a.OpenQueryTab(QueryTab{ForceNew: true})
+	a.Activate(a.Tabs().Items[0].ID)
+	if !a.TakeFileReveal(path) {
+		t.Fatal("switching to a file tab did not reveal its row")
+	}
+	if !a.files.Out.Open.Has(filepath.Join(root, "reports")) {
+		t.Error("the folder above the file was not opened")
+	}
+	// A tab without a file drops a reveal still waiting for its row.
+	a.Activate(a.Tabs().Items[0].ID)
+	a.Activate(a.Tabs().Items[1].ID)
+	if a.FileRevealPending() {
+		t.Error("a scratch tab left the file reveal pending")
+	}
+}

@@ -70,6 +70,9 @@ func (a *App) TakeReveal(n Node) bool {
 // RevealActiveFile opens the folders above the active file tab in the Files
 // panel; the view then chooses its row through TakeFileReveal.
 func (a *App) RevealActiveFile() {
+	// A switch to a tab without a file drops the request of the one before,
+	// so its row is not chosen later when the panel next draws.
+	a.files.reveal = ""
 	t, ok := a.ActiveTab()
 	if !ok || t.Mode != ModeQuery || t.Path == "" {
 		return

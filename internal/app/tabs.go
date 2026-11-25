@@ -100,8 +100,10 @@ func (a *App) Activate(id string) {
 	}
 	a.tabs.Active = i
 	a.ensureTabConnected(a.tabs.Items[i])
-	// A table tab's row follows the switch; any other tab is left alone.
+	// A table tab's row follows the switch in the tree, a file tab's in the
+	// Files panel; any other tab is left alone.
 	a.RevealActiveTable()
+	a.RevealActiveFile()
 }
 
 func (a *App) ensureTabConnected(t Tab) {

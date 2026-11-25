@@ -188,6 +188,7 @@ func (a *App) FindActivate() {
 	m := f.Rows[f.Row]
 	a.CloseFind()
 	a.openAt(m.Path, m.Line, m.Col, m.Len)
+	a.RevealActiveFile()
 }
 
 // openAt opens path in a tab and puts the editor's selection on a hit.

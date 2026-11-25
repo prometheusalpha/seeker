@@ -274,6 +274,8 @@ func (a *App) Attach(upd Update) {
 	if t, ok := a.ActiveTab(); ok {
 		a.ensureTabConnected(t)
 	}
+	// The folders are read by now; the row waits for the scan to list it.
+	a.RevealActiveFile()
 }
 
 // Close ends every session and closes the app's database, on quit.

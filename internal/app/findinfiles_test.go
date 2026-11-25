@@ -71,6 +71,9 @@ func TestFindInFilesOpensTheHit(t *testing.T) {
 	if !ok || tab.Path != path {
 		t.Fatalf("active tab: %+v", tab)
 	}
+	if !a.TakeFileReveal(path) {
+		t.Error("the file's row was not revealed in the Files panel")
+	}
 	te := a.tabEditor(tab.ID) // the view makes it as the tab shows
 	a.SyncEditors()
 	if te.st.SelectedText() != "users" {

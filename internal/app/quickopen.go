@@ -454,6 +454,7 @@ func (a *App) QuickActivate() {
 		a.OpenTable(it.Conn, it.DB, it.Schema, it.Table)
 	case QuickFile:
 		a.ActivateFile(it.Path)
+		a.RevealActiveFile()
 	case QuickConnection:
 		if p, ok := a.Profile(it.Conn); ok && p.DBType.IsSQL() {
 			a.newQueryTab(p)

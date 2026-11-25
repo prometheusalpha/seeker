@@ -61,3 +61,36 @@ func TestSettingsAndTabsSurviveRestart(t *testing.T) {
 		t.Errorf("table tab: %+v, active %d", second.tabs.Items[1], second.tabs.Active)
 	}
 }
+
+// The file tab active at quit has its row revealed in the Files panel when
+// the app comes back.
+func TestRestoredFileTabIsRevealed(t *testing.T) {
+	testenv.SQLite(t)
+	dir := t.TempDir()
+	dbPath := filepath.Join(dir, "seeker.db")
+	recall := filepath.Join(dir, "absent-recall.db")
+	root := filepath.Join(dir, "sql")
+	path := filepath.Join(root, "reports", "q.sql")
+
+	first, err := New(context.Background(), dbPath, recall)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Attach(func(fn func()) { fn() })
+	first.files.Folders = []string{root}
+	first.saveFiles()
+	first.tabs.Items = []Tab{{ID: "a", Title: "q.sql", Mode: ModeQuery, Path: path}}
+	first.tabs.Active = 0
+	first.Sync()
+	first.Close()
+
+	second, err := New(context.Background(), dbPath, recall)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second.Attach(func(fn func()) { fn() })
+	t.Cleanup(second.Close)
+	if !second.TakeFileReveal(path) {
+		t.Error("the restored file tab was not revealed")
+	}
+}

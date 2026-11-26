@@ -58,6 +58,9 @@ type QuickOpen struct {
 	// Focus asks the field for the keyboard on the frame the palette opens.
 	Focus bool
 	Row   int
+	// Reveal asks the view to scroll the chosen row into view once: asked
+	// in every frame, it would hold the list while tables keep arriving.
+	Reveal bool
 
 	sel string // key of the chosen hit
 	// moved is set once the user chose a hit by hand for this query; until
@@ -380,7 +383,7 @@ func (a *App) QuickResults() []QuickItem {
 		return q.results
 	}
 	if q.shown != q.Query {
-		q.moved = false
+		q.moved, q.Reveal = false, true
 	}
 	q.shown, q.shownV, q.valid = q.Query, q.ver, true
 	q.results = q.results[:0:0]
@@ -430,7 +433,7 @@ func (a *App) QuickMove(delta int) {
 		return
 	}
 	q.Row = min(max(q.Row+delta, 0), len(res)-1)
-	q.sel, q.moved = res[q.Row].Key, true
+	q.sel, q.moved, q.Reveal = res[q.Row].Key, true, true
 }
 
 // QuickChoose makes row the choice, as a click on it does before opening it.

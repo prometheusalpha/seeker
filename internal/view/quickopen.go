@@ -85,7 +85,10 @@ func (s *App) quickRow(c *ui.Context, i int, it app.QuickItem) {
 	if chosen {
 		row.Background(t.Accent)
 		text = t.AccentText
-		row.ScrollIntoView()
+		if q.Reveal {
+			q.Reveal = false
+			row.ScrollIntoView()
+		}
 	} else if row.Hovered() {
 		row.Background(t.SurfaceHover)
 	}

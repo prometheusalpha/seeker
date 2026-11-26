@@ -105,11 +105,10 @@ func (s *App) bookmarkTags(t *ui.Theme, p *ui.Painter, r ui.Rect, id string, st 
 			if !ok {
 				continue
 			}
-			// The text starts at row.X + the horizontal scroll, the gutter
-			// ends 4 DIPs before it and its fold column, a row's 0.8, 4
-			// more in; a row is as high as a line.
+			// The gutter ends 4 DIPs before the text and its fold column, a
+			// row's 0.8, 4 more in; a row is as high as a line.
 			size := row.H * 0.8
-			tag := ui.Rect{X: r.X + row.X + st.ScrollX() - 8 - size, Y: r.Y + row.Y + (row.H-size)/2, W: size, H: size}
+			tag := ui.Rect{X: r.X + st.TextX() - 8 - size, Y: r.Y + row.Y + (row.H-size)/2, W: size, H: size}
 			p.Fill(tag, bookmarkTag.Alpha(0.18), 4)
 			p.Stroke(tag, bookmarkTag, 4, 1.5)
 			label := ui.Span{Text: strings.ToUpper(m.Mnemonic), Size: 11, Weight: 600}

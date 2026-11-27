@@ -25,6 +25,7 @@ func load(name string) *ui.SVG {
 var (
 	ArrowDownWideNarrow = load("arrow-down-wide-narrow")
 	Braces              = load("braces")
+	CaseSensitive       = load("case-sensitive")
 	CircleHelp          = load("circle-help")
 	Copy                = load("copy")
 	FileText            = load("file-text")

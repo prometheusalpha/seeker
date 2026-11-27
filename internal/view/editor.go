@@ -26,6 +26,7 @@ func (s *App) editorPane(c *ui.Context) {
 	}
 	s.runBar(c, tab)
 	ui.Divider(c)
+	st.RenderCompletions = completionList
 	editor.View(c, st).Grow(1).FillWidth().DrawOver(func(p *ui.Painter, r ui.Rect) {
 		s.statementFrame(c.Theme(), p, r, tab.ID, st)
 		s.bookmarkTags(c.Theme(), p, r, tab.ID, st)

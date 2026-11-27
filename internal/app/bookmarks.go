@@ -87,8 +87,9 @@ func (a *App) BookmarkOn(path string, line int) string {
 	return ""
 }
 
-// SetBookmarkHere binds mnemonic to the caret's line of the tab's file.
-// A scratch tab has no file for a bookmark to point at (they live in the
+// SetBookmarkHere binds mnemonic to the caret's line of the tab's file, or
+// clears it when the line already has that mnemonic, so the same chord
+// toggles it. A scratch tab has no file for a bookmark to point at (they live in the
 // app's database, never in the file, and cannot outlive it).
 func (a *App) SetBookmarkHere(id, mnemonic string) {
 	te := a.editors[id]
@@ -103,6 +104,16 @@ func (a *App) SetBookmarkHere(id, mnemonic string) {
 	buf := te.st.Buffer
 	line := buf.Pos(te.caret()).Line
 	path, text := t.Path, buf.Line(line)
+	if a.BookmarkOn(path, line+1) == mnemonic {
+		go func() {
+			if err := a.db.ClearBookmark(a.ctx, mnemonic); err != nil {
+				a.upd(func() { a.toast("Could not clear the bookmark: " + err.Error()) })
+				return
+			}
+			a.reloadBookmarks()
+		}()
+		return
+	}
 	go func() {
 		if _, err := a.db.SetBookmark(a.ctx, mnemonic, path, line+1, text); err != nil {
 			a.upd(func() { a.toast("Could not set the bookmark: " + err.Error()) })

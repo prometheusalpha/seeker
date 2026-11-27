@@ -449,6 +449,11 @@ func TestBookmarkAssignAndJump(t *testing.T) {
 	if line := te.st.CursorPos().Line; line != 3 {
 		t.Errorf("after edits above, caret on line %d, want 3", line)
 	}
+
+	// The same mnemonic on its own line clears it.
+	p.waitFor(t, "bookmark followed the line", func() bool { return a.BookmarkOn(path, 4) == "q" })
+	a.SetBookmarkHere(tab.ID, "q")
+	p.waitFor(t, "bookmark cleared", func() bool { return len(a.bookmarks) == 0 })
 }
 
 func TestMnemonicKeys(t *testing.T) {

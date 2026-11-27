@@ -95,9 +95,11 @@ func (s *App) tableBar(c *ui.Context, tab app.Tab, tv *app.TableView) {
 // condition; Enter with none chosen applies both fields.
 func (s *App) clauseField(c *ui.Context, tab app.Tab, tv *app.TableView, kind sqltext.ClauseKind) {
 	t := c.Theme()
-	text, key, hint := &tv.WhereText, "where", "WHERE id = 1 AND …"
+	// A condition runs longer than a sort list, so WHERE takes 7 parts of the
+	// width to ORDER BY's 3; Basis(0) makes the grow factors the whole split.
+	text, key, hint, grow := &tv.WhereText, "where", "WHERE id = 1 AND …", float32(7)
 	if kind == sqltext.ClauseOrderBy {
-		text, key, hint = &tv.OrderText, "orderby", "ORDER BY id DESC"
+		text, key, hint, grow = &tv.OrderText, "orderby", "ORDER BY id DESC", 3
 	}
 	var cols []string
 	if tv.Grid != nil {
@@ -110,7 +112,7 @@ func (s *App) clauseField(c *ui.Context, tab app.Tab, tv *app.TableView, kind sq
 		d = sqltext.MySQL
 	}
 	in := s.tableFont(ui.Autocomplete(c.Key(key), text, sqltext.ClauseCompletions(kind, *text, cols, d)), 0).
-		Placeholder(hint).Height(26).Padding(0, 10).Grow(1)
+		Placeholder(hint).Height(26).Padding(0, 10).Basis(0).Grow(grow)
 	if kind == sqltext.ClauseWhere && s.focusWhere {
 		s.focusWhere = false
 		in.Focus()

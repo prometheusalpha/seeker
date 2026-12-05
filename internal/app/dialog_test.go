@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"seeker/internal/model"
@@ -110,5 +111,42 @@ func TestRedisDialogProfile(t *testing.T) {
 	d.DefaultDB = "x"
 	if d.validate() {
 		t.Error("a database that is not a number must be refused")
+	}
+}
+
+// Duplicating a connection copies every field under a new id, with a
+// unique name.
+func TestDuplicateConnectionCopiesAll(t *testing.T) {
+	a := newTestApp(t)
+	a.profiles = []model.Profile{{
+		ID: "p", Name: "prod", DBType: model.Postgres, Host: "db", Port: 5432,
+		Username: "app", SSL: true, ConnectTimeoutSecs: 10, Note: "n",
+		SavePassword: false, Database: "app", DefaultSchema: "public",
+		URLParams: "sslmode=require", QueryTimeoutSecs: 5, ShowSystemSchemas: true,
+		HiddenDatabases: []string{"template0"},
+	}}
+	a.DuplicateConnection("p")
+	if len(a.profiles) != 2 {
+		t.Fatalf("got %d profiles, want 2", len(a.profiles))
+	}
+	dup := a.profiles[1]
+	if dup.ID == "p" || dup.ID == "" {
+		t.Errorf("duplicate kept id %q", dup.ID)
+	}
+	want := a.profiles[0]
+	want.ID, want.Name = dup.ID, dup.Name
+	if !reflect.DeepEqual(dup, want) {
+		t.Errorf("duplicate differs:\n got %+v\nwant %+v", dup, want)
+	}
+	if dup.Name != "prod copy" {
+		t.Errorf("duplicate name %q, want %q", dup.Name, "prod copy")
+	}
+	a.DuplicateConnection("p")
+	if names := []string{a.profiles[1].Name, a.profiles[2].Name}; names[0] == names[1] {
+		t.Errorf("duplicate names collide: %q", names[0])
+	}
+	a.DuplicateConnection("missing")
+	if len(a.profiles) != 3 {
+		t.Errorf("duplicating a missing id added a profile")
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
@@ -195,6 +196,21 @@ func ScanKeys(ctx context.Context, c *goredis.Client, cursor, pattern string, co
 		page.Total = n
 	}
 	return page, nil
+}
+
+// IsGlob reports a pattern SCAN MATCH reads as more than one key's name. A
+// backslash counts: it escapes a glob character, and the walk handles that.
+func IsGlob(pattern string) bool { return strings.ContainsAny(pattern, "*?[\\") }
+
+// LookupKey is the key named exactly key, or nil when there is none. It asks
+// for the one key instead of walking the keyspace, which SCAN MATCH must do
+// even for a pattern with no glob in it.
+func LookupKey(ctx context.Context, c *goredis.Client, key string) (*KeyInfo, error) {
+	typ, ttl, err := typeAndTTL(ctx, c, key)
+	if err != nil || typ == "none" || typ == "" {
+		return nil, err
+	}
+	return &KeyInfo{Key: NewBytes([]byte(key)), Type: typ, TTL: ttl}, nil
 }
 
 func typeAndTTL(ctx context.Context, c *goredis.Client, key string) (string, int64, error) {

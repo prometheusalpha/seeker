@@ -30,6 +30,12 @@ type redisUI struct {
 	keysPct, topPct float32
 }
 
+const (
+	redisConsoleInputH = 40
+	// Leave room for output even when the splitter is dragged to the bottom.
+	redisConsoleMinH = headerH + redisConsoleInputH + 32
+)
+
 func (s *App) redisState(id string) *redisUI {
 	if s.redis == nil {
 		s.redis = map[string]*redisUI{}
@@ -59,7 +65,7 @@ func (s *App) redisWorkspace(c *ui.Context, tab app.Tab) {
 		}).Fill()
 	}, func() {
 		ui.Column(c).Fill().Children(func() { s.redisConsole(c, tab.ID, rt) })
-	}).Fill()
+	}).SplitLimits(ui.SplitLimits{SecondMin: redisConsoleMinH}).Grow(1).FillWidth()
 	s.redisNewKey(c, tab.ID, rt)
 }
 
@@ -91,6 +97,10 @@ func (s *App) redisKeys(c *ui.Context, id string, rt *app.RedisTab, st *redisUI)
 	switch {
 	case rt.Err != "":
 		s.resultsNote(c, "Could not read keys: "+rt.Err)
+	// A sparse pattern can come back from a screenful's trips with nothing
+	// and the walk still live; that is not a scan under way.
+	case len(rt.Keys) == 0 && rt.HasMore() && !rt.Scanning:
+		s.resultsNote(c, "No match in the keys scanned so far. Load more to keep looking.")
 	case len(rt.Keys) == 0 && (rt.Scanning || !rt.Done()):
 		s.resultsNote(c, "Scanning…")
 	case len(rt.Keys) == 0:
@@ -611,7 +621,7 @@ func (s *App) redisConsole(c *ui.Context, id string, rt *app.RedisTab) {
 		})
 	})
 	ui.Divider(c)
-	ui.Row(c).FillWidth().Height(40).AlignItems(ui.Center).Padding(0, 10).Gap(8).Shrink(0).Children(func() {
+	ui.Row(c).FillWidth().Height(redisConsoleInputH).AlignItems(ui.Center).Padding(0, 10).Gap(8).Shrink(0).Children(func() {
 		ui.Text(c, ">").FontSize(12).TextColor(t.TextMuted)
 		in := s.tableFont(ui.TextInput(c.Key("rcon-in"), &con.Input).Placeholder("GET key").Label("Redis command").Grow(1).Height(28).Padding(0, 8), 0)
 		if in.Submitted() {

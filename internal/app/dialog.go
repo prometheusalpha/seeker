@@ -407,6 +407,48 @@ func (a *App) SaveConnectionDialog() {
 	a.dlg.Conn = ConnDialog{}
 }
 
+// DuplicateConnection copies a profile under a new id: every field,
+// including the hidden databases, and the keychain password when the
+// source saves one. The copy connects at once, like a saved dialog does.
+func (a *App) DuplicateConnection(id string) {
+	src, ok := a.Profile(id)
+	if !ok {
+		return
+	}
+	clone := src
+	clone.ID = rand.Text()
+	clone.HiddenDatabases = slices.Clone(src.HiddenDatabases)
+	base := src.Name
+	if base == "" {
+		base = src.Host
+	}
+	clone.Name = base + " copy"
+	for i := 2; ; i++ {
+		if slices.IndexFunc(a.profiles, func(p model.Profile) bool { return p.Name == clone.Name }) < 0 {
+			break
+		}
+		clone.Name = base + " copy " + strconv.Itoa(i)
+	}
+	if !src.SavePassword {
+		if err := a.saveProfile(clone, "", true); err != nil {
+			a.toast("Could not duplicate the connection: " + err.Error())
+		}
+		return
+	}
+	go func() {
+		password, found, err := loadPassword(src)
+		a.upd(func() {
+			pw := ""
+			if err == nil && found {
+				pw = password
+			}
+			if err := a.saveProfile(clone, pw, true); err != nil {
+				a.toast("Could not duplicate the connection: " + err.Error())
+			}
+		})
+	}()
+}
+
 // DatabaseItem is one row of the database visibility dialog.
 type DatabaseItem struct {
 	Name    string

@@ -242,7 +242,16 @@ func (a *App) RedisMore(id string) {
 	for _, k := range rt.Keys {
 		seen[k.Key.ID()] = true
 	}
+	exact := cursor == "0" && pattern != "" && !redis.IsGlob(pattern)
 	a.redisCall(rt, func(ctx context.Context, c *goredis.Client) error {
+		if exact {
+			k, err := redis.LookupKey(ctx, c, pattern)
+			if k != nil {
+				got = append(got, *k)
+			}
+			cursor = "0"
+			return err
+		}
 		for trip := 0; trip < redisMaxTrips && added < redisPageTarget; trip++ {
 			page, err := redis.ScanKeys(ctx, c, cursor, pattern, redisScanCount)
 			if err != nil {

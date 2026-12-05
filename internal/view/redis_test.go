@@ -10,10 +10,36 @@ import (
 	"testing"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"seeker/internal/app"
 	"seeker/internal/model"
 	"seeker/internal/redis"
 )
+
+func TestRedisConsoleInputVisible(t *testing.T) {
+	core, p, _ := editorWindow(t, model.Profile{ID: "unused", Name: "unused", DBType: model.Redis}, "", "select 1")
+	core.OpenRedisTab("missing", 0)
+	tab := activeID(core)
+	rt := core.RedisOf(tab)
+	view := New(core)
+	view.redisState(tab).topPct = 100
+	tt := ui.NewTester(view.View, 900, 560)
+	p.frame(tt)
+	if err := tt.Click("Redis command"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("PING")
+	if rt.Console.Input != "PING" {
+		t.Fatalf("console input = %q, want PING", rt.Console.Input)
+	}
+	if err := tt.Click("Run"); err != nil {
+		t.Fatal(err)
+	}
+	if len(rt.Console.Entries) != 1 || rt.Console.Entries[0].Command != "PING" {
+		t.Fatalf("console entries = %+v, want PING", rt.Console.Entries)
+	}
+}
 
 // TestRedisTab walks a Redis tab against a real server (SEEKER_TEST_REDIS,
 // host:port): the keys list, choosing one reads it, editing writes it back
@@ -68,6 +94,25 @@ func TestRedisTab(t *testing.T) {
 	if !tt.HasText(prefix+"str") || !tt.HasText(prefix+"hash") {
 		t.Fatalf("the list lacks the keys: %v", tt.Texts())
 	}
+
+	// A name with no glob is looked up, not walked for: it is found or not
+	// at once, with nothing left to load.
+	rt.Pattern = prefix + "str"
+	core.RedisSearch(tab)
+	p.waitUntil(t, tt, "the exact key", func() bool { return rt.Done() && !rt.Scanning })
+	if len(rt.Keys) != 1 || rt.Keys[0].Key.Text != prefix+"str" || rt.Keys[0].Type != "string" {
+		t.Fatalf("exact lookup: %+v", rt.Keys)
+	}
+	rt.Pattern = prefix + "absent"
+	core.RedisSearch(tab)
+	p.waitUntil(t, tt, "the missing key", func() bool { return rt.Done() && !rt.Scanning })
+	p.frame(tt)
+	if len(rt.Keys) != 0 || !tt.HasText("No keys match.") {
+		t.Fatalf("missing key: %+v %v", rt.Keys, tt.Texts())
+	}
+	rt.Pattern = prefix + "*"
+	core.RedisSearch(tab)
+	p.waitUntil(t, tt, "both keys again", func() bool { return len(rt.Keys) == 2 && !rt.Scanning })
 
 	// Choosing a string reads it, with its TTL.
 	tt.Click(prefix + "str")

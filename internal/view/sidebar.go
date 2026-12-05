@@ -262,6 +262,9 @@ func (s *App) treeMenu(c *ui.Context, n app.Node, m *ui.Menu) {
 		if m.Item("Edit connection").Chosen() {
 			s.core.OpenConnectionDialog(n.Conn)
 		}
+		if m.Item("Duplicate connection").Chosen() {
+			s.core.DuplicateConnection(n.Conn)
+		}
 		if p, ok := s.core.Profile(n.Conn); ok && p.DBType.IsSQL() {
 			if m.Item("Databases…").Chosen() {
 				s.core.OpenDatabasesDialog(n.Conn)

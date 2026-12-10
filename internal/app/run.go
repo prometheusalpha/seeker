@@ -127,13 +127,27 @@ func (a *App) RunAll(id string) {
 	a.run(te, text, 0)
 }
 
+// hasDatasource reports that t names where to run, and says what is missing
+// when it does not. An empty database is refused rather than left to the
+// server's default: the tab does not show which database that would be.
+func (a *App) hasDatasource(t Tab) bool {
+	if _, ok := a.Profile(t.Conn); !ok {
+		a.toast("Pick a connection first")
+		return false
+	}
+	if t.Database == "" {
+		a.toast("Pick a database first")
+		return false
+	}
+	return true
+}
+
 func (a *App) run(te *tabEditor, script string, base int) {
 	t, ok := a.TabByID(te.id)
 	if !ok {
 		return
 	}
-	if _, ok := a.Profile(t.Conn); !ok {
-		a.toast("Pick a connection first")
+	if !a.hasDatasource(t) {
 		return
 	}
 	a.ensureTabConnected(t)
@@ -301,8 +315,7 @@ func (a *App) Explain(id, sql string) {
 	if te == nil || !ok || te.run.Explaining {
 		return
 	}
-	if _, ok := a.Profile(t.Conn); !ok {
-		a.toast("Pick a connection first")
+	if !a.hasDatasource(t) {
 		return
 	}
 	a.ensureTabConnected(t)

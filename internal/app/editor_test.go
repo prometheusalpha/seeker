@@ -99,6 +99,22 @@ func TestSmartRunTarget(t *testing.T) {
 	}
 }
 
+func TestRunNeedsDatabase(t *testing.T) {
+	a, _ := pumpApp(t)
+	for _, typ := range []model.DBType{model.MySQL, model.Postgres} {
+		// The profile's own database is no choice of the tab's.
+		a.profiles = []model.Profile{{ID: "c", DBType: typ, Database: "d"}}
+		te := queryTab(a, string(typ), "select 1")
+		for name, start := range map[string]func(string){"run": a.RunSmart, "run all": a.RunAll, "explain": a.ExplainSmart} {
+			start(te.id)
+			toasts := a.TakeToasts()
+			if len(toasts) != 1 || toasts[0].Message != "Pick a database first" || a.Running(te.id) {
+				t.Errorf("%s %s: toasts %+v, running %v", typ, name, toasts, a.Running(te.id))
+			}
+		}
+	}
+}
+
 func TestStatementFrame(t *testing.T) {
 	a := newTestApp(t)
 	te := queryTab(a, "t", "select 1;\n  select a,\n    b\n  from t;\n")

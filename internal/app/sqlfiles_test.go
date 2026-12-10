@@ -321,6 +321,30 @@ func TestNewEntry(t *testing.T) {
 	}
 }
 
+func TestNewFileGetsSQLExtension(t *testing.T) {
+	a, run, root := fileWorld(t)
+	for typed, want := range map[string]string{
+		"report": "report.sql", "dot.": "dot.sql", "kept.sql": "kept.sql", "notes.txt": "notes.txt", ".env": ".env",
+	} {
+		a.RequestNewEntry(root, false)
+		a.dlg.Files.Name = typed
+		a.SubmitFileDialog()
+		run()
+		if _, err := os.Stat(filepath.Join(root, want)); err != nil {
+			t.Errorf("%q: %v", typed, err)
+		}
+	}
+	// The name taken is the one with the extension, and no name stays none.
+	for _, typed := range []string{"a", "", " ", ".."} {
+		a.RequestNewEntry(root, false)
+		a.dlg.Files.Name = typed
+		a.SubmitFileDialog()
+		if a.dlg.Files.Err == "" {
+			t.Errorf("%q was accepted", typed)
+		}
+	}
+}
+
 // Cut then paste moves the entry and everything that pointed at it; copy
 // leaves the source and its bookkeeping where they were.
 func TestPaste(t *testing.T) {

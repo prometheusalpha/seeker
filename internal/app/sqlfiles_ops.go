@@ -119,7 +119,11 @@ func (a *App) SubmitFileDialog() {
 	kind := d.Kind
 	switch kind {
 	case FileDialogNewFile, FileDialogNewFolder:
-		path, err := files.Create(d.Target, d.Name, kind == FileDialogNewFolder)
+		name := d.Name
+		if kind == FileDialogNewFile {
+			name = withSQLExt(name)
+		}
+		path, err := files.Create(d.Target, name, kind == FileDialogNewFolder)
 		if err != nil {
 			d.Err = err.Error()
 			return
@@ -146,6 +150,18 @@ func (a *App) SubmitFileDialog() {
 		a.CancelFileDialog()
 		a.trash(path)
 	}
+}
+
+// withSQLExt gives a new file's name .sql when it has no extension. A name
+// that cannot be one stays as typed, for its refusal to be about that.
+func withSQLExt(name string) string {
+	if files.NameProblem(name) != "" {
+		return name
+	}
+	if ext := filepath.Ext(name); ext != "" && ext != "." {
+		return name
+	}
+	return strings.TrimSuffix(name, ".") + ".sql"
 }
 
 // openNew opens a file just created.

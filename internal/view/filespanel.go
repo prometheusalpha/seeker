@@ -104,13 +104,13 @@ func (s *App) fileRow(c *ui.Context, path string) {
 		}
 		s.core.ActivateFile(path)
 	}
-	row.ContextMenu(func(m *ui.Menu) { s.fileMenu(m, path) })
+	row.ContextMenu(func(m *ui.Menu) { s.fileMenu(c, m, path) })
 }
 
 // fileMenu is the context menu of a row. What a row can do depends on what
 // it is: an opened folder is only closed or scanned, never renamed or
 // deleted from here.
-func (s *App) fileMenu(m *ui.Menu, path string) {
+func (s *App) fileMenu(c *ui.Context, m *ui.Menu, path string) {
 	root, dir := s.core.IsFolderRoot(path), s.core.IsFolderRow(path)
 	target := s.core.ParentFolder(path)
 	if dir {
@@ -145,6 +145,14 @@ func (s *App) fileMenu(m *ui.Menu, path string) {
 		}
 	}
 	m.Separator()
+	if m.Item("Copy absolute path").ID("copy-absolute-path").Chosen() {
+		c.WriteClipboard(path)
+	}
+	if !root {
+		if m.Item("Copy relative path").ID("copy-relative-path").Chosen() {
+			c.WriteClipboard(s.core.RelativePath(path))
+		}
+	}
 	if m.Item("Reveal in Finder").ID("reveal").Chosen() {
 		s.core.RevealFile(path)
 	}

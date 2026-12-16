@@ -111,6 +111,26 @@ func (a *App) FileNode(path string) *files.Node {
 	return nil
 }
 
+// RelativePath is an entry's path from the opened folder it is in, without
+// that folder's name. With one opened folder inside another, the innermost
+// counts. A path in none of them comes back as it is.
+func (a *App) RelativePath(path string) string {
+	in := ""
+	for _, root := range a.files.Folders {
+		if _, ok := movedPath(path, root, root); ok && len(root) > len(in) {
+			in = root
+		}
+	}
+	if in == "" {
+		return path
+	}
+	rel, err := filepath.Rel(in, path)
+	if err != nil {
+		return path
+	}
+	return rel
+}
+
 // pickFolder asks for a folder; "" is cancel. The native panel waits for the
 // user, so it runs off the window's thread.
 var pickFolder = func() (string, error) {

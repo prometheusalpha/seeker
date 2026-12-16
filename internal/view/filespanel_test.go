@@ -157,6 +157,52 @@ func TestFilesPanelRootMenu(t *testing.T) {
 	}
 }
 
+// A row's menu copies its path: the whole of it, or from the opened folder,
+// the innermost one when they nest. An opened folder has only the whole.
+func TestFilesPanelCopyPath(t *testing.T) {
+	core, p, tt, folder := filesWindow(t)
+	core.AddFolder(folder)
+	p.waitUntil(t, tt, "the folder", func() bool { return tt.HasText("reports") })
+	// The panel keeps real paths.
+	real, err := filepath.EvalSymlinks(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	pick := func(row, item, want string) {
+		t.Helper()
+		if err := tt.RightClick(row); err != nil {
+			t.Fatal(err)
+		}
+		if err := tt.ChooseMenuItem(item); err != nil {
+			t.Fatal(err)
+		}
+		p.frame(tt)
+		if got := tt.Clipboard(); got != want {
+			t.Errorf("%s of %s: %q, want %q", item, row, got, want)
+		}
+	}
+	if err := tt.Click("reports"); err != nil {
+		t.Fatal(err)
+	}
+	p.frame(tt)
+	pick("daily.sql", "Copy absolute path", filepath.Join(real, "reports", "daily.sql"))
+	pick("daily.sql", "Copy relative path", filepath.Join("reports", "daily.sql"))
+	pick("reports", "Copy relative path", "reports")
+	pick("queries", "Copy absolute path", real)
+
+	if err := tt.RightClick("queries"); err != nil {
+		t.Fatal(err)
+	}
+	if slices.Contains(tt.Menu(), "Copy relative path") {
+		t.Error("an opened folder offers its relative path")
+	}
+
+	core.AddFolder(filepath.Join(folder, "reports"))
+	if got := core.RelativePath(filepath.Join(real, "reports", "daily.sql")); got != "daily.sql" {
+		t.Errorf("in a nested opened folder: %q", got)
+	}
+}
+
 // The files panel is set off from the islands beside it by the same gap the
 // sidebar is.
 func TestFilesPanelGap(t *testing.T) {

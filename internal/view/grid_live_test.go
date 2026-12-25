@@ -120,8 +120,9 @@ func TestLiveWideResultVirtualises(t *testing.T) {
 	cell, _ := tt.Find("v1")
 	tt.Scroll(cell.X+20, cell.Y+5, 30000, 0)
 	p.frame(tt)
-	if !hasExact(tt, "v150") || hasExact(tt, "v1") {
-		t.Errorf("after scrolling right: v150 %v, v1 %v", hasExact(tt, "v150"), hasExact(tt, "v1"))
+	// v2, not v1: the table keeps the cursor's column built out of view.
+	if !hasExact(tt, "v150") || hasExact(tt, "v2") {
+		t.Errorf("after scrolling right: v150 %v, v2 %v", hasExact(tt, "v150"), hasExact(tt, "v2"))
 	}
 	if after, ok := tt.Find("1"); !ok || after.X != num.X || !hasExact(tt, "1") {
 		t.Errorf("the row number moved or went: %v -> %v (%v)", num, after, ok)

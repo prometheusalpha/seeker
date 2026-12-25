@@ -118,6 +118,9 @@ func TestRedisDialogProfile(t *testing.T) {
 // unique name.
 func TestDuplicateConnectionCopiesAll(t *testing.T) {
 	a := newTestApp(t)
+	// Queued, not run in place: the copy connects, and its worker would write
+	// the app while the test reads it.
+	a.Attach(newPump().update)
 	a.profiles = []model.Profile{{
 		ID: "p", Name: "prod", DBType: model.Postgres, Host: "db", Port: 5432,
 		Username: "app", SSL: true, ConnectTimeoutSecs: 10, Note: "n",

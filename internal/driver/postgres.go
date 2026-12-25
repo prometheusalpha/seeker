@@ -95,9 +95,28 @@ func (c *pgConn) Database() string   { return c.database }
 func (c *pgConn) Close() error       { return c.conn.Close(context.Background()) }
 func (c *pgConn) IsClosed() bool     { return c.conn.IsClosed() }
 
+func (c *pgConn) TxState() TxState {
+	switch c.conn.PgConn().TxStatus() {
+	case 'T':
+		return TxOpen
+	case 'E':
+		return TxFailed
+	}
+	return TxNone
+}
+
 var pgVersionRe = regexp.MustCompile(`(?i)^\s*PostgreSQL\s+([0-9][0-9A-Za-z.\-]*)`)
 
 func (c *pgConn) Ping(ctx context.Context) (ServerInfo, error) {
+	// A failed transaction refuses the SELECT below, which would read as a
+	// dead session and get it replaced, transaction and all. An empty query
+	// is still answered.
+	if c.TxState() == TxFailed {
+		if err := c.conn.Ping(ctx); err != nil {
+			return ServerInfo{}, pgError(err, sqltext.Statement{})
+		}
+		return ServerInfo{}, nil
+	}
 	var version, db string
 	if err := c.conn.QueryRow(ctx, "SELECT version(), current_database()").Scan(&version, &db); err != nil {
 		return ServerInfo{}, pgError(err, sqltext.Statement{})

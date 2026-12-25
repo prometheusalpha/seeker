@@ -93,6 +93,9 @@ type session struct {
 	conn      driver.Conn
 	busy      bool
 	idleSince time.Time
+	// tx is read at release, by the last holder: a busy conn must not be
+	// asked from another goroutine.
+	tx driver.TxState
 }
 
 func New() *Pool {
@@ -220,6 +223,20 @@ func (p *Pool) Query(ctx context.Context, connectionID, database, tab string, fn
 		database = prof.Database
 	}
 	return p.with(ctx, key{conn: connectionID, database: database, tab: tab}, 1, fn)
+}
+
+// TxState is the transaction of the session Query would use, as its last
+// request left it; TxNone when the tab has no session there.
+func (p *Pool) TxState(connectionID, database, tab string) driver.TxState {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if database == "" {
+		database = p.profiles[connectionID].p.Database
+	}
+	if s := p.slots[key{conn: connectionID, database: database, tab: tab}]; s != nil && len(s.sessions) > 0 {
+		return s.sessions[0].tx
+	}
+	return driver.TxNone
 }
 
 func (p *Pool) with(ctx context.Context, k key, max int, fn func(context.Context, driver.Conn) error) error {
@@ -388,8 +405,10 @@ func (p *Pool) release(k key, ss *session) {
 		p.drop(k, s, ss, "The session was reset: the database connection closed.")
 		return
 	}
+	tx := ss.conn.TxState()
 	p.mu.Lock()
 	ss.busy = false
+	ss.tx = tx
 	ss.idleSince = time.Now()
 	s.wake()
 	reap := k.tab == "" && k.database != p.profiles[k.conn].p.Database

@@ -31,8 +31,9 @@ func (f *fakeConn) Ping(ctx context.Context) (driver.ServerInfo, error) {
 	}
 	return driver.ServerInfo{ProductName: "fake"}, nil
 }
-func (f *fakeConn) Close() error   { f.closed.Store(true); return nil }
-func (f *fakeConn) IsClosed() bool { return f.closed.Load() }
+func (f *fakeConn) Close() error            { f.closed.Store(true); return nil }
+func (f *fakeConn) IsClosed() bool          { return f.closed.Load() }
+func (f *fakeConn) TxState() driver.TxState { return driver.TxNone }
 
 type fakeServer struct {
 	mu    sync.Mutex

@@ -48,6 +48,9 @@ type Conn interface {
 	Execute(ctx context.Context, script string, maxRows int, progress func(Result)) []Result
 	// Explain asks for an estimated plan; it never runs the statement.
 	Explain(ctx context.Context, sql string) (Plan, error)
+	// TxState is the session's transaction as the server last reported it;
+	// it does not go to the server.
+	TxState() TxState
 	// UpdateRows applies rows in one transaction: all or nothing.
 	UpdateRows(ctx context.Context, schema, table string, keyColumns []string, rows []RowChange) (int, error)
 
@@ -96,6 +99,17 @@ func dialect(t model.DBType) sqltext.Dialect {
 	}
 	return sqltext.Postgres
 }
+
+// TxState is where a session stands with its transaction.
+type TxState int
+
+const (
+	TxNone TxState = iota
+	TxOpen
+	// TxFailed: Postgres refuses every statement after an error until the
+	// transaction is rolled back. MySQL has no such state.
+	TxFailed
+)
 
 type ServerInfo struct {
 	ProductName     string

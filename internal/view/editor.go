@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"seeker/internal/app"
+	"seeker/internal/driver"
 	"seeker/internal/icons"
 	"seeker/internal/model"
 )
@@ -139,6 +140,7 @@ func (s *App) runBar(c *ui.Context, tab app.Tab) {
 			s.core.ExplainSmart(tab.ID)
 		}
 		s.datasourcePicker(c, tab)
+		s.txControls(c, tab.ID, running)
 		if s.core.AwaitingMnemonic(tab.ID) {
 			ui.Text(c, "Press a letter or digit for the bookmark…").FontSize(11).TextColor(t.Accent)
 		}
@@ -157,6 +159,22 @@ func (s *App) runBar(c *ui.Context, tab app.Tab) {
 			s.core.SaveTab(tab.ID)
 		}
 	})
+}
+
+// txControls marks a tab whose session holds a transaction, and ends it.
+func (s *App) txControls(c *ui.Context, id string, running bool) {
+	t := c.Theme()
+	label, color := "In transaction", t.Warning
+	switch s.core.TxState(id) {
+	case driver.TxNone:
+		return
+	case driver.TxFailed:
+		label, color = "Transaction failed, roll back", t.Danger
+	}
+	ui.Text(c, label).FontSize(11).TextColor(color).SingleLine()
+	if !running && ui.Button(c.Key("rollback"), "Rollback").Height(26).Tooltip("Roll back this tab's transaction").Clicked() {
+		s.core.Rollback(id)
+	}
 }
 
 // datasourcePicker is the popover that points the tab, and its file, at a

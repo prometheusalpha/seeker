@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -274,6 +275,37 @@ func (c *myConn) markBroken(err error) {
 }
 
 var errBadConn = errors.New("driver: bad connection")
+
+// statusInTrans is SERVER_STATUS_IN_TRANS of the protocol.
+const statusInTrans = 0x1
+
+// TxState reads the status flags of the server's last OK answer.
+// go-sql-driver keeps them but does not export them, hence reflect;
+// TestMySQLTxState fails if an upgrade renames the field.
+func (c *myConn) TxState() TxState {
+	state := TxNone
+	_ = c.conn.Raw(func(dc any) error {
+		v := reflect.Indirect(reflect.ValueOf(dc))
+		if v.Kind() != reflect.Struct {
+			return nil
+		}
+		if f := v.FieldByName("status"); f.CanUint() && f.Uint()&statusInTrans != 0 {
+			state = TxOpen
+		}
+		return nil
+	})
+	return state
+}
+
+// refreshStatus asks for new status flags after an error that may have
+// ended the transaction (deadlock, lock wait timeout): an error answer
+// carries none, so the flags would still say it is open.
+func (c *myConn) refreshStatus(ctx context.Context, err error) {
+	var me *mysql.MySQLError
+	if errors.As(err, &me) && (me.Number == 1213 || me.Number == 1205) {
+		_, _ = c.conn.ExecContext(ctx, "DO 0")
+	}
+}
 
 func (c *myConn) Ping(ctx context.Context) (ServerInfo, error) {
 	var version string
@@ -657,6 +689,7 @@ func (c *myConn) run(ctx context.Context, q string, maxRows int) ([]Column, [][]
 	rows, err := c.conn.QueryContext(bg, q)
 	if err != nil {
 		c.markBroken(err)
+		c.refreshStatus(bg, err)
 		return nil, nil, 0, false, err
 	}
 	defer rows.Close()
@@ -696,6 +729,8 @@ func (c *myConn) run(ctx context.Context, q string, maxRows int) ([]Column, [][]
 	}
 	if err := rows.Err(); err != nil {
 		c.markBroken(err)
+		rows.Close()
+		c.refreshStatus(bg, err)
 		return nil, nil, 0, false, err
 	}
 	rows.Close()

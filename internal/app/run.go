@@ -222,6 +222,39 @@ func (a *App) Stop(id string) {
 	}
 }
 
+// TxState is the transaction open on the tab's session in its current
+// datasource.
+func (a *App) TxState(id string) driver.TxState {
+	t, ok := a.TabByID(id)
+	if !ok {
+		return driver.TxNone
+	}
+	return a.pl.TxState(t.Conn, t.Database, id)
+}
+
+// Rollback ends the tab's transaction. The last run's results stay.
+func (a *App) Rollback(id string) {
+	t, ok := a.TabByID(id)
+	if !ok || a.Running(id) || a.TxState(id) == driver.TxNone {
+		return
+	}
+	go func() {
+		err := a.pl.Query(a.ctx, t.Conn, t.Database, id, func(ctx context.Context, c driver.Conn) error {
+			if rs := c.Execute(ctx, "ROLLBACK", 0, nil); len(rs) > 0 && rs[0].Err != nil {
+				return rs[0].Err
+			}
+			return nil
+		})
+		a.upd(func() {
+			if err != nil {
+				a.toast("Could not roll back: " + err.Error())
+				return
+			}
+			a.toast("Transaction rolled back")
+		})
+	}()
+}
+
 // showErrors puts the first failed statement's error in the text it came
 // from, where the editor underlines it. The offsets are those of the text
 // as it was when the run started; the editor carries them across edits

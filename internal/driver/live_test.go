@@ -288,3 +288,30 @@ func names(dbs []DatabaseInfo) []string {
 	}
 	return out
 }
+
+func testTxState(t *testing.T, typ model.DBType) {
+	c := liveConn(t, typ)
+	want := func(script string, s TxState) {
+		t.Helper()
+		run(t, c, script)
+		if got := c.TxState(); got != s {
+			t.Fatalf("after %q: tx state %d, want %d", script, got, s)
+		}
+	}
+	want("select 1", TxNone)
+	want("begin", TxOpen)
+	want("select 1", TxOpen)
+	want("rollback", TxNone)
+	want("begin; select 1; commit", TxNone)
+	if typ == model.Postgres {
+		want("begin; select nope", TxFailed)
+		if _, err := c.Ping(context.Background()); err != nil || c.TxState() != TxFailed {
+			t.Fatalf("a failed transaction must survive a ping: %v", err)
+		}
+		want("rollback", TxNone)
+	}
+}
+
+func TestPostgresTxState(t *testing.T) { testTxState(t, model.Postgres) }
+
+func TestMySQLTxState(t *testing.T) { testTxState(t, model.MySQL) }
